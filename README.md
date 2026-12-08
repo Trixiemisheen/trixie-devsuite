@@ -42,8 +42,10 @@
 - Run `pytest` and `ruff` without freezing the GUI.
 - View project metadata, Python version, environment health, Git branch, and
   changed-file count.
-- Inspect installed packages, add or remove dependencies, and upgrade
-  `uv.lock`.
+- Inspect installed packages, check for outdated dependencies, add or remove
+  packages, and upgrade the project environment with `uv sync --upgrade`.
+- Run an optional `pip-audit` security scan against a project's installed
+  dependencies without changing the project automatically.
 - Review Git status and recent history, then stage and commit changes.
 
 ### Monitor and troubleshoot
@@ -133,6 +135,19 @@ available on `PATH` before starting the wizard.
 
 If an individual package fails, setup continues with the remaining packages and
 reports the failed package names afterward.
+
+## Dependency management and security scanning
+
+Open **My Projects**, select a project, and choose **Dependencies** to inspect
+the packages installed in its `.venv` or `venv` environment. The dependency
+manager can check for outdated packages, add or remove a dependency, and run
+`uv sync --upgrade` to update the project's lockfile and environment.
+
+The **Security Scan** action uses `pip-audit` when it is available on `PATH`.
+It scans the selected project's installed packages and displays advisory results
+without installing tools or changing project files automatically. If
+`pip-audit` is not available, DevSuite shows the command needed to install it
+into the selected environment.
 
 ## Project discovery
 
