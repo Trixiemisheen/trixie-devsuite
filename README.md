@@ -121,6 +121,32 @@ python main.py
 
 </details>
 
+## Command-line dashboard
+
+DevSuite also provides a terminal interface for quick navigation without
+opening the PySide6 window. Start the interactive menu with:
+
+```powershell
+uv run devsuite
+```
+
+The menu provides workspace status, project discovery, project details,
+installed-package inspection, outdated-package checks, dependency upgrades,
+tests, linting, and `pip-audit` security scans. Direct commands are available
+when you want a scriptable workflow:
+
+```powershell
+uv run devsuite dashboard
+uv run devsuite projects
+uv run devsuite packages C:\Users\You\Projects\my-project
+uv run devsuite outdated my-project
+uv run devsuite upgrade my-project
+uv run devsuite audit my-project
+```
+
+Use `--root` to scan a different project folder. Repeat it to scan multiple
+roots, for example `uv run devsuite --root D:\Work\Projects projects`.
+
 ## Creating a project
 
 1. Select **New Project**.

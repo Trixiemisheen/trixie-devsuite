@@ -9,3 +9,6 @@ dependencies = [
     "pyside6>=6.8,<7",
     "qtawesome>=1.4.0,<2",
 ]
+
+[project.scripts]
+devsuite = "cli:main"
