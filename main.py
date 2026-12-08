@@ -2983,7 +2983,10 @@ class DevSuiteWindow(QMainWindow):
         search = QLineEdit()
         search.setObjectName("help_search")
         search.setPlaceholderText("Search the manual, e.g. how to activate uv")
-        search_button = QPushButton("Search")
+        search_button = QPushButton("Search online")
+        search_button.setToolTip(
+            "Filter the local manual as you type, or search the internet with this button."
+        )
         search_button.setObjectName("help_search_button")
         search_row.addWidget(search, 1)
         search_row.addWidget(search_button)
@@ -3046,6 +3049,7 @@ class DevSuiteWindow(QMainWindow):
                 )
                 self.update_help_resources("")
 
+        search.textChanged.connect(filter_topics)
         search_button.clicked.connect(self.search_help_online)
         search.returnPressed.connect(self.search_help_online)
         self.help_search_input = search
@@ -4588,14 +4592,27 @@ class DevSuiteWindow(QMainWindow):
 
         action_row = QHBoxLayout()
         list_button = QPushButton("Refresh Installed")
+        updates_button = QPushButton("Check Updates")
+        security_button = QPushButton("Security Scan")
         add_button = QPushButton("Add Package")
         remove_button = QPushButton("Remove Package")
-        upgrade_button = QPushButton("Upgrade Lockfile")
+        upgrade_button = QPushButton("Upgrade All Dependencies")
         action_row.addWidget(list_button)
+        action_row.addWidget(updates_button)
+        action_row.addWidget(security_button)
         action_row.addWidget(add_button)
         action_row.addWidget(remove_button)
         action_row.addWidget(upgrade_button)
         layout.addLayout(action_row)
+
+        dependency_hint = QLabel(
+            "Installed packages are shown below. Check Updates compares them with "
+            "the latest versions, while Upgrade All Dependencies updates the lockfile "
+            "and synchronizes this project's environment. Security Scan uses "
+            "pip-audit without changing the project."
+        )
+        dependency_hint.setWordWrap(True)
+        layout.addWidget(dependency_hint)
 
         output = QPlainTextEdit()
         output.setReadOnly(True)
@@ -4621,7 +4638,10 @@ class DevSuiteWindow(QMainWindow):
             nonlocal active_worker
             if active_worker is not None and active_worker.isRunning():
                 return
-            for button in (list_button, add_button, remove_button, upgrade_button):
+            for button in (
+                list_button, updates_button, security_button, add_button,
+                remove_button, upgrade_button
+            ):
                 button.setEnabled(False)
             close_button.setEnabled(False)
             output.setPlainText(f"{label} is running…\n\n$ {' '.join(command)}")
@@ -4647,7 +4667,10 @@ class DevSuiteWindow(QMainWindow):
                         f"{result['output'].strip() or 'No output was produced.'}"
                     )
                 output.setPlainText(message)
-                for button in (list_button, add_button, remove_button, upgrade_button):
+                for button in (
+                    list_button, updates_button, security_button, add_button,
+                    remove_button, upgrade_button
+                ):
                     button.setEnabled(True)
                 close_button.setEnabled(True)
                 cancel_button.setEnabled(False)
@@ -4655,6 +4678,11 @@ class DevSuiteWindow(QMainWindow):
                     self.refresh_workspace_views()
                 active_worker = None
                 self.dependency_worker = None
+                if result["returncode"] == 0 and label in {
+                    "Update check",
+                    "Upgrade all dependencies",
+                }:
+                    QTimer.singleShot(0, refresh_installed)
 
             active_worker.completed.connect(finished)
             active_worker.start()
@@ -4686,6 +4714,67 @@ class DevSuiteWindow(QMainWindow):
                 [uv_path, "pip", "list", "--python", str(python_executable)],
             )
 
+        def check_updates():
+            python_executable = self.environment_python(project)
+            if python_executable is None:
+                output.setPlainText(
+                    "Update checks could not run because this project has no "
+                    ".venv or venv environment.\n\n"
+                    "Use 'uv sync' from the project folder first, then check again."
+                )
+                return
+            display_result(
+                "Update check",
+                [
+                    uv_path, "pip", "list", "--outdated",
+                    "--python", str(python_executable),
+                ],
+            )
+
+        def security_scan():
+            python_executable = self.environment_python(project)
+            if python_executable is None:
+                output.setPlainText(
+                    "Security scanning could not run because this project has no "
+                    ".venv or venv environment.\n\n"
+                    "Use 'uv sync' from the project folder first, then scan again."
+                )
+                return
+
+            scanner = shutil.which("pip-audit")
+            if scanner is None:
+                output.setPlainText(
+                    "pip-audit is not installed on PATH.\n\n"
+                    "Install it into this environment with:\n"
+                    f"{python_executable} -m pip install pip-audit\n\n"
+                    "DevSuite does not install security tools automatically."
+                )
+                return
+
+            environment_root = python_executable.parent.parent
+            site_packages_candidates = [
+                environment_root / "Lib" / "site-packages",
+                *environment_root.glob("lib/python*/site-packages"),
+            ]
+            site_packages = next(
+                (path for path in site_packages_candidates if path.is_dir()),
+                None,
+            )
+            if site_packages is None:
+                output.setPlainText(
+                    "Could not locate this environment's site-packages folder, "
+                    "so the installed dependencies could not be scanned."
+                )
+                return
+
+            display_result(
+                "Security scan",
+                [
+                    scanner, "--path", str(site_packages),
+                    "--format", "columns",
+                ],
+            )
+
         def add_package():
             package = package_name()
             if package:
@@ -4702,15 +4791,18 @@ class DevSuiteWindow(QMainWindow):
                     [uv_path, "remove", "--directory", str(project), package],
                 )
 
+        def upgrade_all_dependencies():
+            display_result(
+                "Upgrade all dependencies",
+                [uv_path, "sync", "--directory", str(project), "--upgrade"],
+            )
+
         list_button.clicked.connect(refresh_installed)
+        updates_button.clicked.connect(check_updates)
+        security_button.clicked.connect(security_scan)
         add_button.clicked.connect(add_package)
         remove_button.clicked.connect(remove_package)
-        upgrade_button.clicked.connect(
-            lambda: display_result(
-                "Lockfile upgrade",
-                [uv_path, "lock", "--directory", str(project), "--upgrade"],
-            )
-        )
+        upgrade_button.clicked.connect(upgrade_all_dependencies)
         refresh_installed()
         dialog.exec()
 
