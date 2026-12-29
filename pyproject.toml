@@ -1,7 +1,7 @@
 [project]
 name = "trixie-devsuite"
 version = "1.0.2"
-description = "Add your description here"
+description = "Local-first Python/PySide6 developer command centre for Windows and Linux"
 readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [
